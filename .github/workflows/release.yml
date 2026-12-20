@@ -14,18 +14,50 @@ name: Release
 #
 # The `id-token: write` permission is required for Trusted Publishing to work.
 
+# A failing test stops the release. In an emergency, run it by hand on the tag,
+# with the reason, and it publishes without the tests:
+# gh workflow run release.yml --ref v0.2.0 -f emergency="why this cannot wait"
 on:
   release:
     types: [published]
+  workflow_dispatch:
+    inputs:
+      emergency:
+        description: Why this release cannot wait for the tests
+        required: true
+        type: string
 
 jobs:
+  tests:
+    name: Every test
+    if: github.event_name == 'release'
+    uses: ./.github/workflows/ci.yml
+
   build-and-publish:
     name: Build and publish to PyPI
+    needs: tests
+    if: ${{ !cancelled() && (needs.tests.result == 'success' || github.event_name == 'workflow_dispatch') }}
     runs-on: worker
     permissions:
       id-token: write  # required for PyPI Trusted Publishing (OIDC)
 
     steps:
+      - name: Say that the tests were skipped
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          REASON: ${{ inputs.emergency }}
+        run: |
+          if [ "$GITHUB_REF_TYPE" != tag ]; then
+            echo "::error::Start this on the tag, not on a branch."
+            exit 1
+          fi
+          if [ "${#REASON}" -lt 10 ]; then
+            echo "::error::An emergency release needs a reason of at least 10 characters."
+            exit 1
+          fi
+          echo "::warning::EMERGENCY RELEASE. The tests were skipped."
+          printf 'EMERGENCY RELEASE by %s. The tests were skipped. Reason: %s\n' "$GITHUB_ACTOR" "$REASON" >> "$GITHUB_STEP_SUMMARY"
+
       - uses: actions/checkout@v4
 
       - name: Set up Python
