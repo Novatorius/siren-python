@@ -1,0 +1,37 @@
+name: Nightly
+
+# Tests main once a day, only when something merged in the last day. This
+# repository is public, so it cannot use the private shared gate. A private
+# repository reads the result of this run and reports a failure.
+on:
+  schedule:
+    - cron: '52 1 * * *'
+      timezone: America/New_York
+
+permissions:
+  contents: read
+
+jobs:
+  moved:
+    name: Check whether main moved
+    runs-on: worker
+    timeout-minutes: 5
+    outputs:
+      moved: ${{ steps.look.outputs.moved }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - id: look
+        run: |
+          # 25 hours, because GitHub can start a scheduled run late.
+          age=$(( $(date +%s) - $(git log -1 --format=%ct) ))
+          if [ "$age" -lt 90000 ]; then moved=true; else moved=false; fi
+          echo "moved=$moved" >> "$GITHUB_OUTPUT"
+          echo "The newest commit on main is $(( age / 3600 )) hours old. Run the tests: $moved." >> "$GITHUB_STEP_SUMMARY"
+
+  tests:
+    name: Every test
+    needs: moved
+    if: needs.moved.outputs.moved == 'true'
+    uses: ./.github/workflows/ci.yml

@@ -1,8 +1,8 @@
 name: CI
 
 on:
-  push:
-    branches: [main]
+  # nightly.yml and release.yml call this. A merge to main runs no tests.
+  workflow_call:
   pull_request:
     # A draft runs no tests. Marking it ready starts them, so keep ready_for_review here.
     types: [opened, ready_for_review, synchronize, reopened]
