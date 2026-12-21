@@ -15,6 +15,9 @@ knowledgeDependencies:
       - global-pattern-decidability-doctrine
       - global-do-it-right-not-easy
       - global-recurring-defect-classes
+      - global-test-proof-standard
+      - global-test-pipeline
+      - global-test-suite-integrity
 
 autoMerge:
   enabled: true
